@@ -5,15 +5,22 @@ from __future__ import annotations
 from dataclasses import asdict
 
 from fastapi import Depends, FastAPI, File, Form, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from walseg.api.deps import get_auth, get_store, require_operator
 from walseg.ingest.pipeline import IngestPipeline
-from walseg.ingest.validators import validate_byte_length, validate_quota, validate_source_name
+from walseg.ingest.validators import validate_byte_length, validate_source_name
 from walseg.journal.replay import ReplayPlanner, format_journal_row
 from walseg.settings import SESSION_COOKIE, repo_root
 from walseg.slotbook.registry import discover_faults
+from walseg.store.budget import (
+    BudgetBreakerOpen,
+    BudgetConfigError,
+    BudgetGate,
+    budget_snapshot,
+)
 from walseg.store.repos import IngestRepo, QuarantineRepo, SegmentRepo, VolumeRepo
 from walseg.store.volume_stats import all_volume_cards, volume_dashboard
 from walseg.api.help_text import help_bundle
@@ -96,16 +103,82 @@ def create_app() -> FastAPI:
         raw = await file.read()
         ok_len, msg = validate_byte_length(raw)
         if not ok_len:
-            return {"ok": False, "message": msg}
-        pages = len(raw) // 512
-        ok_quota, quota_msg = validate_quota(int(vol["used_pages"]), int(vol["quota_pages"]), pages)
-        if not ok_quota:
-            return {"ok": False, "message": quota_msg}
+            return {"ok": False, "error_code": "BAD_PAGE_ALIGNMENT", "message": msg}
         ok_name, name_or_msg = validate_source_name(source_name)
         if not ok_name:
-            return {"ok": False, "message": name_or_msg}
-        outcome = IngestPipeline(store).run(int(profile["id"]), vol_key, name_or_msg, raw, strict_crc=strict_crc)
-        return {"ok": True, "outcome": asdict(outcome)}
+            return {"ok": False, "error_code": "BAD_SOURCE_NAME", "message": name_or_msg}
+        # walseg-14 甲路径：配额判定与硬熔断全部在 IngestPipeline -> BudgetGate 的
+        # 原子事务内完成；路由层不再做 TOCTOU 软预检。流水线放线程池，
+        # 使多路并发投喂真正并行，正确性由闸门的 BEGIN IMMEDIATE 保证。
+        try:
+            outcome = await run_in_threadpool(
+                IngestPipeline(store).run,
+                int(profile["id"]),
+                vol_key,
+                name_or_msg,
+                raw,
+                strict_crc=strict_crc,
+            )
+        except BudgetBreakerOpen as exc:
+            # 拒纳响应只需权威预算快照，避免在暴雨路径上全量扫描隔离廊/段表。
+            vol_row = VolumeRepo(store).by_key(vol_key)
+            budget = budget_snapshot(dict(vol_row)) if vol_row is not None else None
+            return JSONResponse(
+                status_code=200,
+                content={
+                    "ok": False,
+                    "error_code": exc.code,
+                    "message": str(exc),
+                    "policy": "hard_break",
+                    "vol_key": vol_key,
+                    "budget": budget,
+                },
+            )
+        board = volume_dashboard(store, vol_key)
+        return {
+            "ok": True,
+            "outcome": asdict(outcome),
+            "budget": board["budget"] if board is not None else None,
+        }
+
+    @app.post("/api/volumes/{vol_key}/budget/config")
+    async def budget_config(
+        vol_key: str,
+        payload: dict | None = None,
+        profile: dict = Depends(require_operator),
+    ):
+        """值班人员扩容/减载核准后复位甲路径熔断（策略仍固定 hard_break）。"""
+        store = get_store()
+        payload = payload or {}
+        quota_pages = payload.get("quota_pages")
+        action = str(payload.get("action", "configure"))
+        detail = str(payload.get("detail", ""))
+        try:
+            budget = BudgetGate(store).configure_by_key(
+                vol_key,
+                operator_id=int(profile["id"]),
+                quota_pages=None if quota_pages is None else int(quota_pages),
+                action=action,
+                detail=detail,
+            )
+        except BudgetConfigError as exc:
+            return {"ok": False, "error_code": "BAD_BUDGET_CONFIG", "message": str(exc)}
+        if budget is None:
+            return {"ok": False, "message": "段卷不存在"}
+        return {"ok": True, "vol_key": vol_key, "budget": budget}
+
+    @app.get("/api/volumes/{vol_key}/budget/events")
+    def budget_events(
+        vol_key: str,
+        limit: int = 50,
+        profile: dict = Depends(require_operator),
+    ):
+        store = get_store()
+        vol = VolumeRepo(store).by_key(vol_key)
+        if vol is None:
+            return {"ok": False, "message": "段卷不存在"}
+        items = BudgetGate(store).list_events(int(vol["id"]), limit=max(1, min(limit, 500)))
+        return {"ok": True, "items": items}
 
     @app.get("/api/ingest/jobs/{job_key}")
     def ingest_job(job_key: str, profile: dict = Depends(require_operator)):

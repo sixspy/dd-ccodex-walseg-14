@@ -105,3 +105,84 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #2a3545; }
 .theme-line-37 { border-left: 3px solid hsl(851, 55%, 55%); padding-left: 8px; }
 .theme-line-38 { border-left: 3px solid hsl(874, 55%, 55%); padding-left: 8px; }
 .theme-line-39 { border-left: 3px solid hsl(897, 55%, 55%); padding-left: 8px; }
+
+/* ===== walseg-14：预算健康条与熔断三显 ===== */
+.tag-warn { color: #e5c07b; }
+.text-green { color: var(--ok); }
+.text-amber { color: #e5c07b; }
+.text-red { color: var(--danger); }
+.btn-danger {
+  padding: 8px 16px; border-radius: 6px; border: 1px solid var(--danger);
+  background: rgba(224, 108, 117, 0.18); color: var(--danger); cursor: pointer;
+}
+.btn-danger:hover { background: rgba(224, 108, 117, 0.32); }
+.top-health {
+  display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+  font-size: 0.86rem; padding: 5px 12px; border-radius: 999px;
+  border: 1px solid #3a4a60; background: #0f1419; white-space: nowrap;
+}
+.top-health[data-health="green"] { border-color: rgba(152, 195, 121, 0.6); color: var(--ok); }
+.top-health[data-health="amber"] { border-color: rgba(229, 192, 123, 0.7); color: #e5c07b; }
+.top-health[data-health="red"] {
+  border-color: var(--danger); color: var(--danger);
+  background: rgba(224, 108, 117, 0.12);
+  animation: health-red-pulse 1.4s ease-in-out infinite;
+}
+.health-lamp {
+  width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: 0 0 auto;
+  background: #5b6b82; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.05);
+}
+.lamp-green { background: var(--ok); box-shadow: 0 0 8px rgba(152, 195, 121, 0.9); }
+.lamp-amber { background: #e5c07b; box-shadow: 0 0 8px rgba(229, 192, 123, 0.9); }
+.lamp-red { background: var(--danger); box-shadow: 0 0 10px rgba(224, 108, 117, 1); animation: lamp-blink 0.9s steps(2, start) infinite; }
+@keyframes lamp-blink { 50% { opacity: 0.35; } }
+@keyframes health-red-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(224, 108, 117, 0.35); }
+  50% { box-shadow: 0 0 0 6px rgba(224, 108, 117, 0); }
+}
+.budget-bar {
+  border: 1px solid #2a3545; border-left-width: 6px; border-radius: 10px;
+  padding: 12px 14px; margin: 10px 0 4px; background: #141d2b;
+}
+.budget-bar-green { border-left-color: var(--ok); }
+.budget-bar-amber { border-left-color: #e5c07b; }
+.budget-bar-red {
+  border-left-color: var(--danger);
+  background: linear-gradient(180deg, rgba(224, 108, 117, 0.12), #141d2b 60%);
+}
+.budget-bar-compact { padding: 10px 12px; }
+.budget-bar-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.budget-bar-title { font-weight: 600; letter-spacing: 0.03em; }
+.budget-bar-state { font-size: 0.95rem; }
+.budget-bar-policy { color: var(--muted); font-size: 0.78rem; margin-left: auto; }
+.budget-track {
+  position: relative; height: 16px; border-radius: 8px; overflow: visible;
+  background: #0b111b; border: 1px solid #2a3545; margin: 4px 0 10px;
+}
+.budget-fill {
+  height: 100%; border-radius: 7px 0 0 7px; transition: width 0.35s ease;
+}
+.budget-fill.fill-green { background: linear-gradient(90deg, #6f9e4f, var(--ok)); }
+.budget-fill.fill-amber { background: linear-gradient(90deg, #b9923f, #e5c07b); }
+.budget-fill.fill-red { background: linear-gradient(90deg, #a33f48, var(--danger)); }
+.budget-redline-mark {
+  position: absolute; top: -3px; bottom: -3px; right: -2px; width: 2px;
+  background: #ffd7d7; box-shadow: 0 0 6px rgba(224, 108, 117, 0.9);
+}
+.budget-meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.84rem; color: var(--text); }
+.budget-meta span { white-space: nowrap; }
+.budget-flag { font-weight: 600; }
+.budget-reason { margin-top: 8px; font-size: 0.84rem; }
+.volume-card { display: flex; flex-direction: column; gap: 6px; }
+.volume-card-red { border-color: rgba(224, 108, 117, 0.7); background: rgba(224, 108, 117, 0.07); }
+.volume-card-amber { border-color: rgba(229, 192, 123, 0.6); }
+.volume-quota-line { font-weight: 600; font-size: 0.86rem; }
+.budget-mini-track { height: 8px; border-radius: 5px; background: #0b111b; border: 1px solid #2a3545; overflow: hidden; }
+.budget-mini-fill { height: 100%; transition: width 0.35s ease; }
+.budget-mini-fill.fill-green { background: var(--ok); }
+.budget-mini-fill.fill-amber { background: #e5c07b; }
+.budget-mini-fill.fill-red { background: var(--danger); }
+@media (max-width: 800px) {
+  .budget-bar-policy { margin-left: 0; width: 100%; }
+  .top-health { display: none; }
+}

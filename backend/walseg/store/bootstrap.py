@@ -60,6 +60,17 @@ def ensure_seeded(store: SqliteStore) -> None:
                 seg.get("formal_status", "formal"),
             )
             journal.append(volume_id, seg["seg_no"], seg.get("last_lsn", 0), "seed_segment", seg.get("note", ""))
+        # walseg-14：种子卷的正式页权威计数与正式段文件页数对齐
+        store.execute(
+            """
+            UPDATE segment_volumes
+               SET formal_pages = COALESCE(
+                       (SELECT SUM(page_count) FROM segment_files
+                         WHERE volume_id = ? AND formal_status = 'formal'), 0)
+             WHERE id = ?
+            """,
+            (volume_id, volume_id),
+        )
     for q in payload.get("quarantine_samples", []):
         row = vol_repo.by_key(q["vol_key"])
         if row is None:

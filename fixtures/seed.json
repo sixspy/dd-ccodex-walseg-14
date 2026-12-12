@@ -42,6 +42,15 @@
       "status": "open",
       "note": "备段卷",
       "segments": []
+    },
+    {
+      "vol_key": "VOL-WS-QTG-14",
+      "shard_id": 14,
+      "quota_pages": 8,
+      "used_pages": 0,
+      "status": "open",
+      "note": "walseg-14 复现卷：8 页=4096 字节预算；样本 fixtures/samples/ws_qtg_14.bin（64 页畸形 TLV 填充）",
+      "segments": []
     }
   ],
   "quarantine_samples": [

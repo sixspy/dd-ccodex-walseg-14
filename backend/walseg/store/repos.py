@@ -60,6 +60,15 @@ class VolumeRepo:
             (delta, volume_id),
         )
 
+    def bump_formal_pages(self, volume_id: int, delta: int) -> None:
+        """正式段卷权威页数：仅解码通过并升格的好页累加（与预算占用分账）。"""
+        if delta <= 0:
+            return
+        self.store.execute(
+            "UPDATE segment_volumes SET formal_pages = formal_pages + ? WHERE id = ?",
+            (delta, volume_id),
+        )
+
 
 class SegmentRepo:
     def __init__(self, store: SqliteStore) -> None:
